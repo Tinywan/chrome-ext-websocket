@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Plasmo build outputs
+.plasmo/
+build/
+
+# Logs & caches
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+
+# Env & IDE
+.env*
+!.env.example
+.vscode/
+.idea/

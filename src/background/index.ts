@@ -12,6 +12,7 @@ const MAX_FRAMES_PER_TAB = 1000
 
 interface TabStore {
   paused: boolean
+  preserveLog: boolean
   connections: Map<string, WsConnection>
   frames: WsFrame[]
   // Map of `${connectionId}:${refMsgId}` -> latest send frame for ACK latency pairing
@@ -27,6 +28,7 @@ function getOrCreateStore(tabId: number): TabStore {
   if (!store) {
     store = {
       paused: false,
+      preserveLog: false,
       connections: new Map(),
       frames: [],
       pendingRefSends: new Map()
@@ -41,6 +43,7 @@ function buildSnapshot(tabId: number): TabWsSnapshot {
   return {
     tabId,
     paused: store.paused,
+    preserveLog: store.preserveLog,
     connections: Array.from(store.connections.values()),
     frames: store.frames
   }
@@ -115,6 +118,10 @@ function handleHookEvent(tabId: number, event: HookEventPayload): void {
 
   let conn = store.connections.get(event.connectionId)
   if (!conn) {
+    // Ignore orphan close/error events from connections already cleared on reload
+    if (event.kind === "close" || event.kind === "error") {
+      return
+    }
     conn = {
       id: event.connectionId,
       tabId,
@@ -286,12 +293,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const store = getOrCreateStore(cmd.tabId)
     store.frames = []
     store.pendingRefSends.clear()
-    for (const conn of store.connections.values()) {
-      conn.sentCount = 0
-      conn.receivedCount = 0
-      conn.totalBytes = 0
+    for (const [id, conn] of store.connections.entries()) {
+      if (conn.status === "closed" || conn.status === "error") {
+        store.connections.delete(id)
+      } else {
+        conn.sentCount = 0
+        conn.receivedCount = 0
+        conn.totalBytes = 0
+      }
     }
-    broadcastToTab(cmd.tabId, { type: "CLEARED", tabId: cmd.tabId })
+    broadcastToTab(cmd.tabId, {
+      type: "SNAPSHOT",
+      snapshot: buildSnapshot(cmd.tabId)
+    })
     updateBadge(cmd.tabId)
     sendResponse({ ok: true })
     return false
@@ -304,6 +318,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       type: "PAUSED_CHANGED",
       tabId: cmd.tabId,
       paused: cmd.paused
+    })
+    sendResponse({ ok: true })
+    return false
+  }
+
+  if (cmd.type === "SET_PRESERVE_LOG") {
+    const store = getOrCreateStore(cmd.tabId)
+    store.preserveLog = cmd.preserveLog
+    broadcastToTab(cmd.tabId, {
+      type: "PRESERVE_LOG_CHANGED",
+      tabId: cmd.tabId,
+      preserveLog: cmd.preserveLog
     })
     sendResponse({ ok: true })
     return false
@@ -360,6 +386,21 @@ chrome.runtime.onConnect.addListener((port) => {
       }
     }
   })
+})
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status !== "loading") return
+  const store = tabStores.get(tabId)
+  if (!store || store.preserveLog) return
+
+  store.connections.clear()
+  store.frames = []
+  store.pendingRefSends.clear()
+  broadcastToTab(tabId, {
+    type: "SNAPSHOT",
+    snapshot: buildSnapshot(tabId)
+  })
+  updateBadge(tabId)
 })
 
 chrome.tabs.onRemoved.addListener((tabId) => {

@@ -47,6 +47,7 @@ export interface WsFrame {
 export interface TabWsSnapshot {
   tabId: number
   paused: boolean
+  preserveLog: boolean
   connections: WsConnection[]
   frames: WsFrame[]
 }
@@ -117,6 +118,7 @@ export type PanelCommand =
   | { type: "GET_SNAPSHOT"; tabId: number }
   | { type: "CLEAR_TAB"; tabId: number }
   | { type: "SET_PAUSED"; tabId: number; paused: boolean }
+  | { type: "SET_PRESERVE_LOG"; tabId: number; preserveLog: boolean }
   | {
       type: "REPLAY_SEND"
       tabId: number
@@ -130,3 +132,4 @@ export type BgEventMessage =
   | { type: "FRAME_ADDED"; frame: WsFrame; updatedPairedFrame?: WsFrame }
   | { type: "CLEARED"; tabId: number }
   | { type: "PAUSED_CHANGED"; tabId: number; paused: boolean }
+  | { type: "PRESERVE_LOG_CHANGED"; tabId: number; preserveLog: boolean }

@@ -29,6 +29,7 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
   const [connections, setConnections] = useState<WsConnection[]>([])
   const [frames, setFrames] = useState<WsFrame[]>([])
   const [paused, setPaused] = useState(false)
+  const [preserveLog, setPreserveLog] = useState(false)
 
   const [selectedConnId, setSelectedConnId] = useState<string>("ALL")
   const [selectedFrameId, setSelectedFrameId] = useState<string | null>(null)
@@ -56,6 +57,18 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
         setConnections(msg.snapshot.connections)
         setFrames(msg.snapshot.frames)
         setPaused(msg.snapshot.paused)
+        setPreserveLog(msg.snapshot.preserveLog)
+        setSelectedConnId((prev) =>
+          prev === "ALL" || msg.snapshot.connections.some((c) => c.id === prev)
+            ? prev
+            : "ALL"
+        )
+        setSelectedFrameId((prev) =>
+          prev && msg.snapshot.frames.some((f) => f.id === prev) ? prev : null
+        )
+        setReplayConnId((prev) =>
+          prev && msg.snapshot.connections.some((c) => c.id === prev) ? prev : ""
+        )
         return
       }
       if (msg.type === "CONNECTION_UPDATE") {
@@ -87,6 +100,10 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
       }
       if (msg.type === "PAUSED_CHANGED") {
         setPaused(msg.paused)
+        return
+      }
+      if (msg.type === "PRESERVE_LOG_CHANGED") {
+        setPreserveLog(msg.preserveLog)
       }
     }
 
@@ -97,9 +114,19 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
     }
   }, [tabId])
 
+  const sortedConnections = useMemo(() => {
+    const isActive = (status: WsConnection["status"]) =>
+      status === "open" || status === "connecting"
+    return [...connections].sort((a, b) => {
+      const activeDiff = Number(isActive(b.status)) - Number(isActive(a.status))
+      if (activeDiff !== 0) return activeDiff
+      return b.createdAt - a.createdAt
+    })
+  }, [connections])
+
   const openConnections = useMemo(
-    () => connections.filter((c) => c.status === "open"),
-    [connections]
+    () => sortedConnections.filter((c) => c.status === "open"),
+    [sortedConnections]
   )
 
   useEffect(() => {
@@ -146,6 +173,10 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
 
   const handleTogglePause = () => {
     sendCommand({ type: "SET_PAUSED", tabId, paused: !paused })
+  }
+
+  const handleTogglePreserveLog = () => {
+    sendCommand({ type: "SET_PRESERVE_LOG", tabId, preserveLog: !preserveLog })
   }
 
   const handleExport = () => {
@@ -284,6 +315,15 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
           敏感脱敏
         </label>
 
+        <label className="wsi-toggle" title="勾选后刷新页面不会清空上一页的连接与消息帧">
+          <input
+            type="checkbox"
+            checked={preserveLog}
+            onChange={handleTogglePreserveLog}
+          />
+          保留日志
+        </label>
+
         <div className="wsi-spacer" />
 
         <button
@@ -333,7 +373,7 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
               </div>
             </div>
 
-            {connections.map((conn) => (
+            {sortedConnections.map((conn) => (
               <div
                 key={conn.id}
                 className={`wsi-conn-item ${selectedConnId === conn.id ? "selected" : ""}`}

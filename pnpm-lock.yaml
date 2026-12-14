@@ -1893,8 +1893,8 @@ packages:
     resolution: {integrity: sha512-6Fv1DV/TYw//QF5IzQdqsNDjx/wc8TrMBZsqjL9eW01tWb7R7k/mq+/VXfJCl7SoD5emsJop9cOByJZfs8hYIw==}
     engines: {node: ^10 || ^12.20.0 || ^14.13.0 || >=15.0.0}
 
-  css-what@5.0.0:
-    resolution: {integrity: sha512-qxyKHQvgKwzwDWC/rGbT821eJalfupxYW2qbSJSAtdSTimsr/MlaGONoNLllaUPZWf8QnbcKM/kPVYUQuEKAFA==}
+  css-what@5.1.0:
+    resolution: {integrity: sha512-arSMRWIIFY0hV8pIxZMEfmMI47Wj3R/aWpZDDxWYCPEiOMv6tfOrnpDtgxBYPEQD4V0Y/958+1TdC3iWTFcUPw==}
     engines: {node: '>= 6'}
 
   csso@4.2.0:
@@ -5227,7 +5227,7 @@ snapshots:
   css-select@4.1.3:
     dependencies:
       boolbase: 1.0.0
-      css-what: 5.0.0
+      css-what: 5.1.0
       domhandler: 4.2.0
       domutils: 2.6.0
       nth-check: 2.0.0
@@ -5242,7 +5242,7 @@ snapshots:
       mdn-data: 2.0.30
       source-map-js: 1.2.4
 
-  css-what@5.0.0: {}
+  css-what@5.1.0: {}
 
   csso@4.2.0:
     dependencies:
